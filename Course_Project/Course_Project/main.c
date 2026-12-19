@@ -4,6 +4,15 @@
 #include <locale.h>
 #include <math.h>
 
+typedef struct 
+{
+    int h;
+    int m;
+    int node;
+    int iops;
+    int latency;
+} Event;
+
 int main()
 {
 	setlocale(LC_ALL, "RUS");
