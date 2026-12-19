@@ -4,6 +4,12 @@
 #include <locale.h>
 #include <math.h>
 
+#define MAX_EVENTS_LIMIT 100
+#define TIME_LIMIT 60
+#define ENTRY_LIMIT 50
+#define FILL_PERCENT 80
+#define FILE_NAME "archive.txt"
+
 typedef struct 
 {
     int h;
