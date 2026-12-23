@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <locale.h>
-#include <math.h>
 #include <string.h>
 
 #define MAX 100
@@ -20,13 +19,28 @@ typedef struct
     int latency;
 } Event;
 
-event_scan(Event* event, int* events_obtained);
+int event_scan(Event* event, int* events_obtained);
+int event_compare(const Event* a, const Event* b);
+int check_duplicate(Event* event, int* events_gathered);
 
 int main()
 {
 	setlocale(LC_ALL, "RUS");
 
     Event buffer[MAX];
+
+    for (int i = 0; i < MAX; i++)
+    {
+        buffer[i] = (Event){0};
+    }
+
+    int events_gathered = 0;
+
+    int count = 0;
+
+    event_scan(&buffer[count], &events_gathered);
+
+    check_duplicate(&buffer[count], &events_gathered);
 
 	return 0;
 }
@@ -53,6 +67,7 @@ int event_scan(Event* event, int* events_gathered)
         if (sscanf(text, "%d:%d %d %d %d", &event->h, &event->m, &event->node, &event->iops, &event->latency) != 5)
         {
             puts("Ошибка: текст не соответствует формату. Повторите ввод.");
+
             continue;
         }
 
@@ -77,4 +92,61 @@ int event_scan(Event* event, int* events_gathered)
     puts("Запись принята и готова к обработке");
 
     return 0;
+}
+
+int event_compare(Event* a, Event* b)
+{
+    if (a->node != b->node)
+    {
+        return 0;
+    }
+
+    if (a->iops != b->iops)
+    {
+        return 0;
+    }
+
+    if ((a->latency - b->latency) > 1.0)
+    {
+        return 0;
+    }
+
+    return 1;
+}
+
+int check_duplicate(Event* event, int* events_gathered)
+{
+    int duplicate_index[MAX];
+
+    int count = 0;
+
+    for (int i = 0; i < MAX; i++)
+    {
+        int duplicate = 0;
+
+        for (int m = 0; m < MAX; m++)
+        {
+            if (duplicate_index[m] == i)
+            {
+                duplicate = 1;
+            }
+        }
+
+        if (duplicate)
+        {
+            continue;
+        }
+
+        for (int j = 0; j < MAX; j++)
+        {
+            if (event_compare(&event[i], &event[j]) && event_compare(&event[i], &(Event){0}) == 0 && j != i) // 
+            {
+                duplicate_index[count] = j;
+
+                count++;
+            }
+        }
+    }
+
+    printf("\n%d", count);
 }
