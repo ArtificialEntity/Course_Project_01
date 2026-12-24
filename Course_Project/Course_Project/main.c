@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <locale.h>
-#include <string.h>
 
 #define MAX 100
 #define TIME_LIMIT 60
@@ -16,7 +15,7 @@ typedef struct
     int m;
     int node;
     int iops;
-    int latency;
+    double latency;
 } Event;
 
 int event_scan(Event* event, int* events_obtained);
@@ -29,16 +28,11 @@ int main()
 
     Event buffer[MAX];
 
-    for (int i = 0; i < MAX; i++)
-    {
-        buffer[i] = (Event){0};
-    }
-
     int events_gathered = 0;
 
     int count = 0;
-
-    event_scan(&buffer[count], &events_gathered);
+    
+    event_scan(buffer, &events_gathered);
 
     check_duplicate(&buffer[count], &events_gathered);
 
@@ -49,22 +43,23 @@ int event_scan(Event* event, int* events_gathered)
 {
     char text[256];
 
-    puts("Введите сообщения (час:минута node IOPS latency).");
-    puts("Пустая строка — завершить ввод.");
 
-    while (1)
+    puts("Введите сообщения (час:минута node IOPS latency).");
+    puts("+ — завершить ввод.");
+
+    while (*events_gathered < MAX)
     {
         if (fgets(text, sizeof(text), stdin) == NULL)
         {
             break;
         }
 
-        if (strlen(text) <= 1)
+        if (text[0] == '+')
         {
             break;
         }
 
-        if (sscanf(text, "%d:%d %d %d %d", &event->h, &event->m, &event->node, &event->iops, &event->latency) != 5)
+        if (sscanf(text, "%d:%d %d %d %lf", &event->h, &event->m, &event->node, &event->iops, &event->latency) != 5)
         {
             puts("Ошибка: текст не соответствует формату. Повторите ввод.");
 
@@ -80,22 +75,21 @@ int event_scan(Event* event, int* events_gathered)
 
         (*events_gathered)++;
 
-        if (*events_gathered >= MAX)
-        {
-            puts("Достигнут лимит записей.");
-            break;
-        }
-
         event++;
     }
 
     puts("Запись принята и готова к обработке");
 
-    return 0;
+    return *events_gathered;
 }
 
 int event_compare(Event* a, Event* b)
 {
+    if (a == NULL || b == NULL)
+    {
+        return 0;
+    }
+
     if (a->node != b->node)
     {
         return 0;
@@ -116,37 +110,34 @@ int event_compare(Event* a, Event* b)
 
 int check_duplicate(Event* event, int* events_gathered)
 {
-    int duplicate_index[MAX];
+    int n = *events_gathered;
+    int unique = 0;
+    int removed = 0;
 
-    int count = 0;
-
-    for (int i = 0; i < MAX; i++)
+    for (int i = 0; i < n; i++)
     {
         int duplicate = 0;
 
-        for (int m = 0; m < MAX; m++)
+        for (int j = 0; j < unique; j++)
         {
-            if (duplicate_index[m] == i)
+            if (event_compare(&event[i], &event[j]))
             {
                 duplicate = 1;
+
+                break;
             }
         }
 
         if (duplicate)
         {
-            continue;
+            removed++;
         }
-
-        for (int j = 0; j < MAX; j++)
+        else
         {
-            if (event_compare(&event[i], &event[j]) && event_compare(&event[i], &(Event){0}) == 0 && j != i) // 
-            {
-                duplicate_index[count] = j;
-
-                count++;
-            }
+            event[unique++] = event[i];
         }
     }
 
-    printf("\n%d", count);
+    printf("%d\n", unique);
+    printf("%d\n", removed);
 }
