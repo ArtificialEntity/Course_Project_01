@@ -21,6 +21,7 @@ typedef struct
 int event_scan(Event* event, int* events_obtained);
 int event_compare(const Event* a, const Event* b);
 int check_duplicate(Event* event, int* events_gathered, int* removed, int* unique);
+int check_regulation(Event* event, int count);
 
 int main()
 {
@@ -155,4 +156,25 @@ int check_duplicate(Event* event, int* events_gathered, int* removed, int* uniqu
     *removed = events_removed;
 
     return events_unique;
+}
+
+int check_regulation(Event* event, int count)
+{
+    int condiiton_accumulated;
+    int condition_filled;
+    int condition_time;
+
+    int delta = (event[count - 1].h * 60 + event[count - 1].m) - (event->h * 60 + event->m);
+
+    if (delta < 0)
+    {
+        delta += 24 * 60;
+    }
+    condition_time = (delta >= TIME_LIMIT);
+
+    condiiton_accumulated = (count >= ENTRY_LIMIT);
+
+    condition_filled = (count * 100 >= MAX * FILL_PERCENT);
+
+    return (condition_time + condiiton_accumulated + condition_filled) >= 2;
 }
