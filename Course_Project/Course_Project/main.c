@@ -20,7 +20,7 @@ typedef struct
 
 int event_scan(Event* event, int* events_obtained);
 int event_compare(const Event* a, const Event* b);
-int check_duplicate(Event* event, int* events_gathered);
+int check_duplicate(Event* event, int* events_gathered, int* removed, int* unique);
 
 int main()
 {
@@ -29,12 +29,18 @@ int main()
     Event buffer[MAX];
 
     int events_gathered = 0;
+    int events_removed = 0;
+    int events_unique = 0;
 
     int count = 0;
     
     event_scan(buffer, &events_gathered);
 
-    check_duplicate(&buffer[count], &events_gathered);
+    check_duplicate(&buffer[count], &events_gathered, &events_removed, &events_unique);
+
+    printf("Получено записей      : %d\n", events_gathered);
+    printf("Отброшено дубликатов  : %d\n", events_removed);
+    printf("Уникальных записей    : %d\n", events_unique);
 
 	return 0;
 }
@@ -57,6 +63,13 @@ int event_scan(Event* event, int* events_gathered)
         if (text[0] == '+')
         {
             break;
+        }
+
+        if (text[0] == '\n')
+        {
+            puts("Ошибка: пустая строка. Повторите ввод.");
+
+            continue;
         }
 
         if (sscanf(text, "%d:%d %d %d %lf", &event->h, &event->m, &event->node, &event->iops, &event->latency) != 5)
@@ -83,7 +96,7 @@ int event_scan(Event* event, int* events_gathered)
     return *events_gathered;
 }
 
-int event_compare(Event* a, Event* b)
+int event_compare(const Event* a, const Event* b)
 {
     if (a == NULL || b == NULL)
     {
@@ -108,17 +121,17 @@ int event_compare(Event* a, Event* b)
     return 1;
 }
 
-int check_duplicate(Event* event, int* events_gathered)
+int check_duplicate(Event* event, int* events_gathered, int* removed, int* unique)
 {
     int n = *events_gathered;
-    int unique = 0;
-    int removed = 0;
+    int events_unique = 0;
+    int events_removed = 0;
 
     for (int i = 0; i < n; i++)
     {
         int duplicate = 0;
 
-        for (int j = 0; j < unique; j++)
+        for (int j = 0; j < events_unique; j++)
         {
             if (event_compare(&event[i], &event[j]))
             {
@@ -130,14 +143,16 @@ int check_duplicate(Event* event, int* events_gathered)
 
         if (duplicate)
         {
-            removed++;
+            events_removed++;
         }
         else
         {
-            event[unique++] = event[i];
+            event[events_unique++] = event[i];
         }
     }
 
-    printf("%d\n", unique);
-    printf("%d\n", removed);
+    *unique = events_unique;
+    *removed = events_removed;
+
+    return events_unique;
 }
