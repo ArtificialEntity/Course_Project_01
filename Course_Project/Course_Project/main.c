@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <locale.h>
+#include <math.h>
 
 #define MAX 100
 #define TIME_LIMIT 60
@@ -20,7 +21,7 @@ typedef struct
 
 int event_scan(Event* event, int* events_obtained);
 int event_compare(const Event* a, const Event* b);
-int check_duplicate(Event* event, int* events_gathered, int* removed, int* unique);
+int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique);
 int check_regulation(Event* event, int count);
 
 int main()
@@ -28,19 +29,21 @@ int main()
 	setlocale(LC_ALL, "RUS");
 
     Event buffer[MAX];
+    Event archive_event[MAX];
 
     int events_gathered = 0;
-    int events_removed = 0;
+    // int events_removed = 0;
     int events_unique = 0;
 
-    int count = 0;
+    int event_count = 0;
+    int archive_count = 0;
     
     event_scan(buffer, &events_gathered);
 
-    check_duplicate(&buffer[count], &events_gathered, &events_removed, &events_unique);
+    filter_duplicate(&buffer[event_count], &events_gathered, &archive_event[archive_count], &events_unique);
 
     printf("Получено записей      : %d\n", events_gathered);
-    printf("Отброшено дубликатов  : %d\n", events_removed);
+    // printf("Отброшено дубликатов  : %d\n", events_removed);
     printf("Уникальных записей    : %d\n", events_unique);
 
 	return 0;
@@ -49,7 +52,6 @@ int main()
 int event_scan(Event* event, int* events_gathered)
 {
     char text[256];
-
 
     puts("Введите сообщения (час:минута node IOPS latency).");
     puts("+ — завершить ввод.");
@@ -68,7 +70,7 @@ int event_scan(Event* event, int* events_gathered)
 
         if (text[0] == '\n')
         {
-            puts("Ошибка: пустая строка. Повторите ввод.");
+            puts("Ошибка: пустая строка. Повторите ввод или закончите при помощи '+'.");
 
             continue;
         }
@@ -114,7 +116,7 @@ int event_compare(const Event* a, const Event* b)
         return 0;
     }
 
-    if ((a->latency - b->latency) > 1.0)
+    if (fabs(a->latency - b->latency) > 1.0) // нужно, т.к. ""
     {
         return 0;
     }
@@ -122,45 +124,44 @@ int event_compare(const Event* a, const Event* b)
     return 1;
 }
 
-int check_duplicate(Event* event, int* events_gathered, int* removed, int* unique)
+int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique)
 {
     int n = *events_gathered;
     int events_unique = 0;
-    int events_removed = 0;
 
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < n; i++) 
     {
         int duplicate = 0;
 
-        for (int j = 0; j < events_unique; j++)
+        for (int j = 0; j < events_unique; j++) 
         {
-            if (event_compare(&event[i], &event[j]))
-            {
-                duplicate = 1;
-
-                break;
+            if (event_compare(&event[i], &archive_event[j])) 
+            { 
+                duplicate = 1; 
+                
+                break; 
             }
         }
 
-        if (duplicate)
+        if (!duplicate)
         {
-            events_removed++;
-        }
-        else
-        {
-            event[events_unique++] = event[i];
+            archive_event[events_unique++] = event[i];
         }
     }
 
     *unique = events_unique;
-    *removed = events_removed;
 
     return events_unique;
 }
 
 int check_regulation(Event* event, int count)
 {
-    int condiiton_accumulated;
+    if (count <= 0)
+    {
+        return 0;
+    }
+
+    int condition_accumulated;
     int condition_filled;
     int condition_time;
 
@@ -172,9 +173,15 @@ int check_regulation(Event* event, int count)
     }
     condition_time = (delta >= TIME_LIMIT);
 
-    condiiton_accumulated = (count >= ENTRY_LIMIT);
+    condition_accumulated = (count >= ENTRY_LIMIT);
 
     condition_filled = (count * 100 >= MAX * FILL_PERCENT);
 
-    return (condition_time + condiiton_accumulated + condition_filled) >= 2;
+    return (condition_time + condition_accumulated + condition_filled) >= 2;
 }
+
+//10:05 01 70 55
+//10:11 02 81 61
+//10:18 01 70 56
+//10:25 03 63 48
+//10:37 02 81 61.5
