@@ -4,7 +4,7 @@
 #include <locale.h>
 #include <math.h>
 
-#define MAX 100
+#define MAX 64
 #define TIME_LIMIT 60
 #define ENTRY_LIMIT 50
 #define FILL_PERCENT 80
@@ -22,7 +22,8 @@ typedef struct
 int event_scan(Event* event, int* events_obtained);
 int event_compare(const Event* a, const Event* b);
 int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique, int* removed);
-int check_regulation(Event* event, int count);
+int check_regulation(const Event* event, int count);
+int write_archive(const Event* events, int count, FILE* f);
 
 int main()
 {
@@ -35,16 +36,37 @@ int main()
     int events_removed = 0;
     int events_unique = 0;
 
-    int event_count = 0;
-    int archive_count = 0;
-    
-    event_scan(buffer, &events_gathered);
+    if (events_gathered == 0)
+    {
+        puts("Буфер пуст - архивация не требуется.");
 
-    filter_duplicate(&buffer[event_count], &events_gathered, &archive_event[archive_count], &events_unique, &events_removed);
+        return 0;
+    }
+
+    if (!check_regulation(buffer, events_gathered))
+    {
+        printf("Регламент не выполнен (%d записей в буфере).\n", events_gathered);
+
+        return 0;
+    }
+
+    filter_duplicate(buffer, &events_gathered, archive_event, &events_unique, &events_removed);
+
+    FILE* f = fopen(FILE_NAME, "w");
+    if (f == NULL)
+    {
+        printf("Ошибка: не удалось открыть %s\n", FILE_NAME);
+
+        return 1;
+    }
+
+    write_archive(archive_event, events_unique, f);
+
+    fclose(f);
 
     printf("Получено записей      : %d\n", events_gathered);
     printf("Отброшено дубликатов  : %d\n", events_removed);
-    printf("Уникальных записей    : %d\n", events_unique);
+    printf("Записано в архив      : %d\n", events_unique);
 
 	return 0;
 }
@@ -152,7 +174,7 @@ int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, i
         {
             events_removed++;
         }
-        
+      
     }
 
     *unique = events_unique;
@@ -161,7 +183,7 @@ int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, i
     return events_unique;
 }
 
-int check_regulation(Event* event, int count)
+int check_regulation(const Event* event, int count)
 {
     if (count <= 0)
     {
@@ -187,8 +209,12 @@ int check_regulation(Event* event, int count)
     return (condition_time + condition_accumulated + condition_filled) >= 2;
 }
 
-//10:05 01 70 55
-//10:11 02 81 61
-//10:18 01 70 56
-//10:25 03 63 48
-//10:37 02 81 61.5
+int write_archive(const Event* archive_event, int count, FILE* f)
+{
+    for (int i = 0; i < count; i++)
+    {
+        fprintf(f, "%02d:%02d %02d %02d %.1lf\n", archive_event[i].h, archive_event[i].m, archive_event[i].node, archive_event[i].iops, archive_event[i].latency);
+    }
+
+    return count;
+}
