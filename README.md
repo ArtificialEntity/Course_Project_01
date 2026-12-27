@@ -48,6 +48,8 @@ Diagrams/
 
 └── write_archive.png
 
+└── README.md
+
 ## Библиотеки программы (+ заголовочный файл)
 
 ```c
