@@ -21,7 +21,7 @@ typedef struct
 
 int event_scan(Event* event, int* events_obtained);
 int event_compare(const Event* a, const Event* b);
-int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique);
+int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique, int* removed);
 int check_regulation(Event* event, int count);
 
 int main()
@@ -32,7 +32,7 @@ int main()
     Event archive_event[MAX];
 
     int events_gathered = 0;
-    // int events_removed = 0;
+    int events_removed = 0;
     int events_unique = 0;
 
     int event_count = 0;
@@ -40,10 +40,10 @@ int main()
     
     event_scan(buffer, &events_gathered);
 
-    filter_duplicate(&buffer[event_count], &events_gathered, &archive_event[archive_count], &events_unique);
+    filter_duplicate(&buffer[event_count], &events_gathered, &archive_event[archive_count], &events_unique, &events_removed);
 
     printf("Получено записей      : %d\n", events_gathered);
-    // printf("Отброшено дубликатов  : %d\n", events_removed);
+    printf("Отброшено дубликатов  : %d\n", events_removed);
     printf("Уникальных записей    : %d\n", events_unique);
 
 	return 0;
@@ -116,7 +116,7 @@ int event_compare(const Event* a, const Event* b)
         return 0;
     }
 
-    if (fabs(a->latency - b->latency) > 1.0) // нужно, т.к. ""
+    if (fabs(a->latency - b->latency) > 1.0) // нужно, т.к. "второй показатель отличается не более чем на 1"
     {
         return 0;
     }
@@ -124,10 +124,11 @@ int event_compare(const Event* a, const Event* b)
     return 1;
 }
 
-int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique)
+int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, int* unique, int* removed)
 {
     int n = *events_gathered;
     int events_unique = 0;
+    int events_removed = 0;
 
     for (int i = 0; i < n; i++) 
     {
@@ -147,9 +148,15 @@ int filter_duplicate(Event* event, int* events_gathered, Event* archive_event, i
         {
             archive_event[events_unique++] = event[i];
         }
+        else
+        {
+            events_removed++;
+        }
+        
     }
 
     *unique = events_unique;
+    *removed = events_removed;
 
     return events_unique;
 }
